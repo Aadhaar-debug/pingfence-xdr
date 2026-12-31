@@ -1,0 +1,14 @@
+[
+  {"name": "Password guessing followed by a successful login", "points": 40, "within_minutes": 60, "same": ["user", "address"],
+   "steps": [{"groups": ["authentication_failed", "authentication_failures", "win_authentication_failed"], "count": 5}, {"groups": ["authentication_success"]}]},
+  {"name": "Login followed by new persistence", "points": 30, "within_minutes": 120,
+   "steps": [{"tactics": ["Initial Access", "Credential Access"], "min_level": 8}, {"tactics": ["Persistence"], "min_level": 7, "unusual": true}]},
+  {"name": "Phishing, then account misuse, then movement to other systems", "points": 60, "within_minutes": 2880,
+   "steps": [{"domains": ["email"], "min_level": 5}, {"domains": ["identity", "saas"], "min_level": 5}, {"tactics": ["Lateral Movement"]}]},
+  {"name": "Security tools disabled before further activity", "points": 40, "within_minutes": 240,
+   "steps": [{"techniques": ["T1562"], "min_level": 9}, {"tactics": ["Execution", "Credential Access", "Lateral Movement", "Impact", "Exfiltration"], "min_level": 8, "unusual": true}]},
+  {"name": "Possible ransomware: recovery blocked and many files changed", "points": 60, "within_minutes": 60,
+   "steps": [{"techniques": ["T1490"]}, {"groups": ["syscheck_entry_modified", "syscheck_entry_deleted"], "count": 20}]},
+  {"name": "Stolen credentials used to reach another system", "points": 45, "within_minutes": 1440,
+   "steps": [{"tactics": ["Credential Access"], "min_level": 8}, {"tactics": ["Lateral Movement"], "other_host": true}]}
+]

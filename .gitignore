@@ -1,5 +1,7 @@
 .build/
 dist/
 .DS_Store
-Resources/stack/config/wazuh_indexer_ssl_certs/
+Resources/stack/config/certs/
 .swiftpm/
+.env
+__pycache__/

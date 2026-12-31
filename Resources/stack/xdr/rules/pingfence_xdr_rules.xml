@@ -1,0 +1,49 @@
+<!-- Pingfence XDR: events that the engine reports. Rule numbers 119000-119999 belong to Pingfence. -->
+<group name="pingfence,">
+  <rule id="119100" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="pingfence.kind">^intel$|^silent$|^detection$</field>
+    <description>Pingfence XDR engine event</description>
+  </rule>
+  <rule id="119101" level="12">
+    <if_sid>119100</if_sid>
+    <field name="pingfence.kind">^intel$</field>
+    <description>Known bad $(pingfence.type) $(pingfence.value) was seen earlier on $(pingfence.agent_name)</description>
+    <group>threat_intel,</group>
+  </rule>
+  <rule id="119102" level="8">
+    <if_sid>119100</if_sid>
+    <field name="pingfence.kind">^silent$</field>
+    <description>No data from $(pingfence.source) on $(pingfence.agent_name) for a day, although it usually reports daily</description>
+    <mitre><id>T1562.006</id></mitre>
+    <group>silent_source,</group>
+  </rule>
+  <rule id="119111" level="5">
+    <if_sid>119100</if_sid>
+    <field name="pingfence.kind">^detection$</field>
+    <field name="pingfence.severity">^low$</field>
+    <description>$(pingfence.name) on $(pingfence.agent_name)</description>
+    <group>custom_detection,</group>
+  </rule>
+  <rule id="119112" level="8">
+    <if_sid>119100</if_sid>
+    <field name="pingfence.kind">^detection$</field>
+    <field name="pingfence.severity">^medium$</field>
+    <description>$(pingfence.name) on $(pingfence.agent_name)</description>
+    <group>custom_detection,</group>
+  </rule>
+  <rule id="119113" level="12">
+    <if_sid>119100</if_sid>
+    <field name="pingfence.kind">^detection$</field>
+    <field name="pingfence.severity">^high$</field>
+    <description>$(pingfence.name) on $(pingfence.agent_name)</description>
+    <group>custom_detection,</group>
+  </rule>
+  <rule id="119114" level="14">
+    <if_sid>119100</if_sid>
+    <field name="pingfence.kind">^detection$</field>
+    <field name="pingfence.severity">^critical$</field>
+    <description>$(pingfence.name) on $(pingfence.agent_name)</description>
+    <group>custom_detection,</group>
+  </rule>
+</group>

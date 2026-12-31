@@ -1,0 +1,220 @@
+<!-- Pingfence XDR: behaviour rules for the macOS recorder (pingfence-sensor) and for Linux audit. -->
+<group name="pingfence_sensor,">
+  <rule id="119200" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="sensor.event">\.+</field>
+    <description>Recorded: $(sensor.event) $(sensor.process)</description>
+    <options>no_full_log</options>
+  </rule>
+  <rule id="119201" level="3">
+    <if_sid>119200</if_sid>
+    <field name="sensor.event">^exec$</field>
+    <description>Program started: $(sensor.process)</description>
+    <options>no_full_log</options>
+  </rule>
+  <rule id="119202" level="3">
+    <if_sid>119200</if_sid>
+    <field name="sensor.event">^connection$</field>
+    <description>$(sensor.process) connected to $(sensor.remote_ip) port $(sensor.remote_port)</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- Small helper programs from Apple that scripts start all the time. They are not stored. -->
+  <rule id="119203" level="0">
+    <if_sid>119201</if_sid>
+    <field name="sensor.signed">^apple$</field>
+    <field name="sensor.process" type="pcre2">^/usr/libexec/xpcproxy$|^/usr/bin/(tr|cut|wc|sort|uniq|basename|dirname|seq|expr|printf|true|false)$|^/bin/(sleep|date|expr|echo|test|\[)$</field>
+    <description>Helper program: $(sensor.process)</description>
+  </rule>
+  <!-- The agent's own rootkit check starts ps once for every process number. -->
+  <rule id="119204" level="0">
+    <if_sid>119201</if_sid>
+    <field name="sensor.process">^/bin/ps$</field>
+    <field name="sensor.command" type="pcre2">^/bin/ps -p \d+$</field>
+    <field name="sensor.lineage" type="pcre2">^launchd > wazuh-syscheckd( > (ba)?sh)*$</field>
+    <description>Process check of the Pingfence agent</description>
+  </rule>
+
+  <!-- A shell is recorded with its whole script, and each command in it once more by itself. Rules that name a command
+       start with ^ so that only the command itself counts, not a script or a text that mentions it. -->
+  <rule id="119210" level="9">
+    <if_sid>119201</if_sid>
+    <field name="sensor.command" type="pcre2">(?i)^(\S*/)?((ba|z|da|k)?sh|env|sudo)\s.*\b(curl|wget)\b[^\n]*[^|]\|\s*(sudo\s+(-\S+\s+)*)?(\S*/)?((ba|z|da|k)?sh\b|(python[0-9.]*|perl|ruby|osascript)\b(?!\s+-[mc]))|(sh|python[0-9.]*|eval)\s+(-c\s+)?.{0,3}\$\(\s*(curl|wget)\b|sh\s+\x3c\(\s*(curl|wget)\b</field>
+    <description>A script was downloaded and run in one step</description>
+    <mitre><id>T1059.004</id><id>T1105</id></mitre>
+  </rule>
+  <rule id="119211" level="12">
+    <if_sid>119201,119210</if_sid>
+    <field name="sensor.command" type="pcre2">(?i)(\bbase64\s+(-d|-D|--decode)|\bxxd\s+-r)\b[^\n]*[^|]\|\s*(sudo\s+(-\S+\s+)*)?(\S*/)?((ba|z|da|k)?sh\b|(python[0-9.]*|perl|ruby|osascript)\b(?!\s+-[mc]))</field>
+    <description>Hidden (base64) commands were decoded and run</description>
+    <mitre><id>T1140</id><id>T1059.004</id></mitre>
+  </rule>
+  <rule id="119212" level="13">
+    <if_sid>119201,119210</if_sid>
+    <field name="sensor.command" type="pcre2">(?i)(\x3e\x26|\x26\x3e|\x3c\x3e)\s*/dev/(tcp|udp)/(?!localhost/|127\.)[^/\s]+/\d+|\x3e\s*/dev/(tcp|udp)/(?!localhost/|127\.)\S+\s+(0?\x3c\x260?1|2\x3e\x261)|\bmkfifo\b[^\n]*\|\s*(\S*/)?(nc|ncat|netcat|telnet)\b|(^(\S*/)?|[|;\x26]\s*)(nc|ncat|netcat)\s[^|;\n]*\s?(-[a-z]*[ec]|--(sh-)?exec)\s+\S*sh\b|^(\S*/)?(perl|ruby|php)\b.*(socket|fsockopen).*(exec|popen)\b|\bsocat\b.*\bexec:\S*sh\b|socket\.socket.*(dup2|pty\.spawn)</field>
+    <description>Remote control of the command line (reverse shell)</description>
+    <mitre><id>T1059.004</id><id>T1095</id></mitre>
+  </rule>
+  <rule id="119213" level="13">
+    <if_sid>119201</if_sid>
+    <field name="sensor.command" type="pcre2">(?is)\bosascript\b.*display dialog.*hidden answer</field>
+    <description>A script shows a fake password window</description>
+    <mitre><id>T1056.002</id></mitre>
+  </rule>
+  <rule id="119214" level="12">
+    <if_sid>119201</if_sid>
+    <field name="sensor.command" type="pcre2">(?i)^(\S*/)?security\s+(dump-keychain|export\b.*-k|find-generic-password\s.*(Chrome|Brave|Edge|Firefox|Opera|Arc)\b)|^(\S*/)?(cp|cat|ditto|rsync|zip|tar|sqlite3)\s.*(login\.keychain-db|/Cookies/Cookies\.binarycookies|(Chrome|Firefox|BraveSoftware|Edge)\S*/.*(Login Data|logins\.json|key4\.db|Cookies))</field>
+    <description>Saved passwords or browser logins were copied</description>
+    <mitre><id>T1555.001</id><id>T1555.003</id></mitre>
+  </rule>
+  <rule id="119215" level="11">
+    <if_sid>119201</if_sid>
+    <field name="sensor.command" type="pcre2">(?i)^(\S*/)?spctl\s+(--master-disable|--global-disable)|^(\S*/)?csrutil\s+(disable|authenticated-root\s+disable)|^(\S*/)?socketfilterfw\s.*--setglobalstate\s+off|^(\S*/)?pfctl\s+-d\b</field>
+    <description>A built-in protection of the Mac was turned off</description>
+    <mitre><id>T1562.001</id></mitre>
+  </rule>
+  <rule id="119216" level="12">
+    <if_sid>119201</if_sid>
+    <field name="sensor.command" type="pcre2">(?i)^(\S*/)?(launchctl\s+(unload|bootout|disable|remove|kill)|killall|pkill)\s.*(wazuh|ossec|pingfence[-.]sensor|eslogger)|^(\S*/)?rm\s(.*\s)?((/Library/Ossec|/var/ossec)(?!/pingfence/|/var/start-script-lock$)|/Library/Application Support/PingfenceXDR|/Library/LaunchDaemons/(com\.wazuh|ai\.pingfence))|^(\S*/)?((ba|z|da|k)?sh\s+)?(\S*/)?wazuh-control\s+stop\b</field>
+    <description>Someone tried to stop the Pingfence agent</description>
+    <mitre><id>T1562.001</id></mitre>
+  </rule>
+  <rule id="119217" level="12">
+    <if_sid>119201</if_sid>
+    <field name="sensor.command" type="pcre2">(?i)^(\S*/)?tmutil\s+(disable|delete(localsnapshots)?|thinlocalsnapshots)\b|^(\S*/)?diskutil\s+apfs\s+deleteSnapshot</field>
+    <description>Backups or restore points were deleted or turned off</description>
+    <mitre><id>T1490</id></mitre>
+  </rule>
+  <rule id="119218" level="9">
+    <if_sid>119201</if_sid>
+    <field name="sensor.command" type="pcre2">(?i)^(\S*/)?log\s+erase\b|^(\S*/)?rm\s(.*\s)?/(private/)?var/(log|audit)/|^history\s+-c\b|[;\x26]\s*history\s+-c\b|^(\S*/)?rm\s.*\.(zsh|bash)_history</field>
+    <description>Logs or command history were deleted</description>
+    <mitre><id>T1070.002</id><id>T1070.003</id></mitre>
+  </rule>
+  <rule id="119219" level="12">
+    <if_sid>119201</if_sid>
+    <field name="sensor.parent" type="pcre2">(?i)/(Microsoft (Word|Excel|PowerPoint|Outlook)|Preview|Adobe Acrobat[^/]*|Pages|Numbers|Keynote)$</field>
+    <field name="sensor.process" type="pcre2">/((ba|z|da|k)?sh|osascript|curl|python[0-9.]*|perl|ruby)$</field>
+    <description>A document program started a command: $(sensor.process)</description>
+    <mitre><id>T1204.002</id><id>T1059</id></mitre>
+  </rule>
+  <rule id="119220" level="7">
+    <if_sid>119201</if_sid>
+    <field name="sensor.process" type="pcre2">^/(private/)?(var/)?tmp/|^/Users/Shared/|^/Volumes/</field>
+    <field name="sensor.signed">^no$</field>
+    <description>An unsigned program ran from a temporary or shared place: $(sensor.process)</description>
+    <mitre><id>T1204.002</id></mitre>
+  </rule>
+  <rule id="119221" level="7">
+    <if_sid>119201</if_sid>
+    <field name="sensor.command" type="pcre2">(?i)^(\S*/)?xattr\s+(-[a-z]+\s+)*-\S*[dc]\S*\s.*(com\.apple\.quarantine|/Applications/|/Downloads/)</field>
+    <description>The download warning was removed from a file</description>
+    <mitre><id>T1553.001</id></mitre>
+  </rule>
+
+  <rule id="119230" level="7">
+    <if_sid>119200</if_sid>
+    <field name="sensor.event">^btm_launch_item_add$</field>
+    <description>A program will now start by itself: $(sensor.file)</description>
+    <mitre><id>T1543.001</id></mitre>
+  </rule>
+  <rule id="119231" level="13">
+    <if_sid>119200</if_sid>
+    <field name="sensor.event">^xp_malware_detected$</field>
+    <description>macOS found malware: $(sensor.detail) in $(sensor.file)</description>
+    <mitre><id>T1204.002</id></mitre>
+  </rule>
+  <rule id="119232" level="8">
+    <if_sid>119200</if_sid>
+    <field name="sensor.event">^gatekeeper_user_override$</field>
+    <description>A blocked program was opened anyway: $(sensor.file)</description>
+    <mitre><id>T1553.001</id></mitre>
+  </rule>
+  <rule id="119233" level="8">
+    <if_sid>119200</if_sid>
+    <field name="sensor.event">^od_create_user$</field>
+    <description>A user account was created: $(sensor.detail)</description>
+    <mitre><id>T1136.001</id></mitre>
+  </rule>
+  <rule id="119234" level="10">
+    <if_sid>119200</if_sid>
+    <field name="sensor.event">^od_group_add$</field>
+    <field name="sensor.detail" type="pcre2"> to admin$</field>
+    <description>A user became administrator: $(sensor.detail)</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+  <rule id="119235" level="5">
+    <if_sid>119200</if_sid>
+    <field name="sensor.event">^openssh_login$|^login_login$|^sudo$|^su$|^screensharing_attach$</field>
+    <field name="sensor.success">^no$</field>
+    <description>Login failed ($(sensor.event)) for $(sensor.user)</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+  <rule id="119236" level="10" frequency="8" timeframe="180">
+    <if_matched_sid>119235</if_matched_sid>
+    <description>Many failed logins on this Mac</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+  <rule id="119237" level="3">
+    <if_sid>119200</if_sid>
+    <field name="sensor.event">^openssh_login$|^screensharing_attach$</field>
+    <field name="sensor.success">^yes$</field>
+    <description>Remote login ($(sensor.event)) for $(sensor.user) from $(sensor.remote_ip)</description>
+    <mitre><id>T1078</id><id>T1021</id></mitre>
+    <group>authentication_success,</group>
+  </rule>
+  <rule id="119238" level="8">
+    <if_sid>119200</if_sid>
+    <field name="sensor.event">^profile_add$|^kextload$</field>
+    <description>A configuration profile or kernel extension was added: $(sensor.detail)</description>
+    <mitre><id>T1547.006</id></mitre>
+  </rule>
+  <!-- The recorder reports this every minute while it waits; one alert an hour is enough. -->
+  <rule id="119242" level="0">
+    <if_sid>119200</if_sid>
+    <field name="sensor.event">^permission$</field>
+    <description>The recorder is still waiting for Full Disk Access</description>
+  </rule>
+  <rule id="119239" level="7" ignore="3600">
+    <if_sid>119242</if_sid>
+    <description>The recorder needs Full Disk Access to record programs</description>
+  </rule>
+  <rule id="119240" level="10">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">ossec/(active-response/)?bin/|/Application Support/PingfenceXDR/pingfence-sensor</field>
+    <options>no_full_log</options>
+    <description>A program of the Pingfence agent was changed: $(file)</description>
+    <mitre><id>T1562.001</id></mitre>
+  </rule>
+  <!-- The app fills in the checksums of the files it hands out, so a normal update is not an alarm. -->
+  <rule id="119241" level="3">
+    <if_sid>119240</if_sid>
+    <field name="sha256">^FIX_CHECKSUM$|^SENSOR_CHECKSUM$</field>
+    <options>no_full_log</options>
+    <description>A program of the Pingfence agent was updated: $(file)</description>
+  </rule>
+</group>
+
+<!-- Linux: programs recorded by auditd with the key audit-wazuh-c -->
+<group name="pingfence_sensor,audit,">
+  <rule id="119250" level="12">
+    <if_group>audit_command</if_group>
+    <regex type="pcre2">(?i)/dev/(tcp|udp)/[^/\s]+/\d+|2F6465762F(746370|756470)2F|a\d+="?(nc|ncat|netcat)"?\b.*a\d+="?-[a-z]*[ec]"?\s+a\d+="?\S*sh\b</regex>
+    <description>Remote control of the command line (reverse shell): $(audit.exe)</description>
+    <mitre><id>T1059.004</id><id>T1095</id></mitre>
+  </rule>
+  <rule id="119251" level="12">
+    <if_group>audit_command</if_group>
+    <regex type="pcre2">a0="?(\S*/)?systemctl"?(\s+a\d+=\S+)*\s+a\d+="?(stop|disable|mask|kill)"?(\s+a\d+=\S+)*\s+a\d+="?\S*(wazuh|ossec|auditd|falco|clamav)|a0="?(\S*/)?service"?\s+a1="?\S*(wazuh|ossec|auditd|falco|clamav)\S*\s+a2="?stop|a0="?(\S*/)?(kill|pkill|killall)"?(\s+a\d+=\S+)*\s+a\d+="?\S*(wazuh|ossec|auditd|falco|clamav)|a\d="?\S*wazuh-control"?\s+a\d="?stop</regex>
+    <description>Someone tried to stop a security program: $(audit.exe)</description>
+    <mitre><id>T1562.001</id></mitre>
+  </rule>
+  <rule id="119252" level="8">
+    <if_group>audit_command</if_group>
+    <field name="audit.exe" type="pcre2">^/(tmp|var/tmp|dev/shm)/</field>
+    <description>A program ran from a temporary folder: $(audit.exe)</description>
+    <mitre><id>T1204.002</id></mitre>
+  </rule>
+</group>

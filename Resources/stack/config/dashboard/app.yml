@@ -1,0 +1,10 @@
+hosts:
+  - 1513629884013:
+      url: "https://pingfence.manager"
+      port: 55000
+      username: wazuh-wui
+      password: "MyS3cr37P450r.*-"
+      run_as: true
+customization.reports.header: "Pingfence XDR"
+customization.reports.footer: "Pingfence XDR"
+wazuh.updates.disabled: true

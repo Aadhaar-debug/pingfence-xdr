@@ -1,10 +1,10 @@
 #!/bin/bash
-# Builds dist/Wazuh.app from the Swift package and the bundled official wazuh-docker stack.
+# Builds dist/Pingfence XDR.app from the Swift package and the bundled Docker stack.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION="${VERSION:-4.14.10}"
-APP="dist/Wazuh.app"
+APP="dist/Pingfence XDR.app"
 # The newest Command Line Tools SDK requires SwiftUI macro plugins only shipped with Xcode;
 # fall back to the newest SDK that builds without them when Xcode is absent.
 if [ -z "${SDKROOT:-}" ] && ! xcode-select -p | grep -q Xcode.app; then
@@ -14,17 +14,22 @@ if [ -z "${SDKROOT:-}" ] && ! xcode-select -p | grep -q Xcode.app; then
 fi
 
 swift build -c release --arch arm64
-BIN="$(swift build -c release --arch arm64 --show-bin-path)/WazuhMac"
+BIN="$(swift build -c release --arch arm64 --show-bin-path)/PingfenceXDR"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/Wazuh"
+cp "$BIN" "$APP/Contents/MacOS/Pingfence XDR"
 cp -R Resources/stack "$APP/Contents/Resources/stack"
-rm -rf "$APP/Contents/Resources/stack/config/wazuh_indexer_ssl_certs"
+cp LICENSE "$APP/Contents/Resources/LICENSE"
+find "$APP/Contents/Resources/stack" -name __pycache__ -prune -exec rm -rf {} +
+# Recorder for monitored Macs. A fixed identifier keeps its signature the same as long as its code is the same.
+cp "$(dirname "$BIN")/pingfence-sensor" "$APP/Contents/Resources/stack/xdr/pingfence-sensor"
+codesign --force --sign - --identifier ai.pingfence.sensor "$APP/Contents/Resources/stack/xdr/pingfence-sensor"
+rm -rf "$APP/Contents/Resources/stack/config/certs"
 
 # Icon
 ICONSET="$(mktemp -d)/AppIcon.iconset"; mkdir -p "$ICONSET"
-swift scripts/make_icon.swift scripts/assets/logo.json "$ICONSET/icon_512x512@2x.png"
+swift scripts/make_icon.swift scripts/assets/pingfence-logo.png "$ICONSET/icon_512x512@2x.png"
 for s in 16 32 128 256 512; do
   sips -z $s $s "$ICONSET/icon_512x512@2x.png" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
   d=$((s*2)); sips -z $d $d "$ICONSET/icon_512x512@2x.png" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
@@ -36,10 +41,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Wazuh</string>
-  <key>CFBundleDisplayName</key><string>Wazuh</string>
-  <key>CFBundleExecutable</key><string>Wazuh</string>
-  <key>CFBundleIdentifier</key><string>io.github.aadhaar-debug.wazuhmac</string>
+  <key>CFBundleName</key><string>Pingfence XDR</string>
+  <key>CFBundleDisplayName</key><string>Pingfence XDR</string>
+  <key>CFBundleExecutable</key><string>Pingfence XDR</string>
+  <key>CFBundleIdentifier</key><string>io.github.aadhaar-debug.pingfence-xdr</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
@@ -47,7 +52,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>Wazuh © Wazuh, Inc. (GPLv2). Unofficial macOS packaging.</string>
+  <key>NSHumanReadableCopyright</key><string>Pingfence XDR. Built on Wazuh © Wazuh, Inc. (GPLv2).</string>
 </dict>
 </plist>
 PLIST

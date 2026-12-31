@@ -1,0 +1,30 @@
+<!-- Log of remote fixes: requests from the app and results from the agents' pingfence-fix script. -->
+<group name="pingfence,remediation,">
+  <rule id="119000" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="pingfence.kind">^fix$</field>
+    <description>Remote fix $(pingfence.action): $(pingfence.status)</description>
+    <options>no_full_log</options>
+  </rule>
+  <rule id="119001" level="3">
+    <if_sid>119000</if_sid>
+    <field name="pingfence.status">^requested$</field>
+    <description>Remote fix requested: $(pingfence.action) $(pingfence.target)</description>
+  </rule>
+  <rule id="119002" level="3">
+    <if_sid>119000</if_sid>
+    <field name="pingfence.status">^fixed$</field>
+    <description>Remote fix done: $(pingfence.action) $(pingfence.target)</description>
+  </rule>
+  <rule id="119003" level="7">
+    <if_sid>119000</if_sid>
+    <field name="pingfence.status">^failed$</field>
+    <description>Remote fix failed: $(pingfence.action) $(pingfence.target)</description>
+  </rule>
+  <rule id="119010" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="pingfence.kind">^evidence$</field>
+    <description>Evidence from a computer: $(pingfence.part)</description>
+    <options>no_full_log</options>
+  </rule>
+</group>

@@ -1,0 +1,6 @@
+[
+  {"id": "block-bad-address", "name": "Block a known bad address", "about": "An address from your threat list was seen on a computer.", "when": {"intel": "address"}, "action": "block-address"},
+  {"id": "quarantine-bad-file", "name": "Quarantine a known bad file", "about": "A file from your threat list was found on a computer.", "when": {"intel": "hash"}, "action": "quarantine"},
+  {"id": "block-guessing", "name": "Block an address that guesses passwords", "about": "Many failed logins came from one public address.", "when": {"techniques": ["T1110"], "min_events": 5}, "action": "block-address"},
+  {"id": "isolate-attacked", "name": "Isolate a computer under serious attack", "about": "A known attack pattern was found and the incident is critical.", "when": {"min_score": 80, "pattern": true}, "action": "isolate"}
+]

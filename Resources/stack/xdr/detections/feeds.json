@@ -1,0 +1,4 @@
+[
+  {"id": "kev", "name": "CISA KEV", "about": "Vulnerabilities that attackers are known to use, from the US government. Marks them on the Respond page.", "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", "format": "kev", "hours": 24, "keep_days": 30, "terms": "CC0"},
+  {"id": "feodo", "name": "Feodo Tracker", "about": "Addresses that control botnets, from abuse.ch. Can be empty for long periods.", "url": "https://feodotracker.abuse.ch/downloads/ipblocklist_recommended.txt", "format": "list", "hours": 1, "keep_days": 3, "may_be_empty": true, "terms": "CC0"}
+]
